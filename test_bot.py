@@ -1,0 +1,45 @@
+import subprocess
+import unittest
+from unittest.mock import patch
+import bot
+
+
+class Tests(unittest.TestCase):
+    def test_video(self):
+        raw = subprocess.check_output("ffmpeg -loglevel error -f lavfi -i testsrc=size=320x320 -f lavfi -i sine -t 2 -pix_fmt yuv420p -movflags frag_keyframe+empty_moov -f mp4 pipe:1".split())
+        frames, sound = bot.unpack(raw, 2)
+        self.assertEqual(len(frames), 2)
+        self.assertTrue(sound.startswith(b"RIFF"))
+
+    @patch("bot.tg")
+    @patch("bot.ai")
+    def test_chat(self, ai, tg):
+        owner = patch("bot.OWNER", "42")
+        owner.start()
+        self.addCleanup(owner.stop)
+        m = {"chat": {"type": "private", "id": 42}}
+        bot.handle(dict(m, photo=[{}]))
+        ai.assert_not_called()
+        tg.assert_called_once_with("sendMessage", chat_id=42, text=bot.INTRO)
+        for text in ["/adult", "/voice"]:
+            bot.handle(dict(m, text=text))
+        ai.return_value.json.return_value = {"choices": [{"message": {"content": "Привет"}}]}
+        with patch("bot.subprocess.run") as run:
+            run.return_value.stdout = b"audio"
+            bot.handle(dict(m, text="Привет"))
+        self.assertEqual(tg.call_args.args[0], "sendVoice")
+        bot.handle(dict(m, text="/stop"))
+        self.assertNotIn(42, bot.sessions)
+
+    @patch("bot.OWNER", "42")
+    @patch("bot.tg")
+    def test_owner(self, tg):
+        bot.handle({"chat": {"type": "private", "id": 13}, "text": "/adult"})
+        tg.assert_not_called()
+
+    @patch("bot.requests.post")
+    def test_limit(self, post):
+        post.return_value.status_code = 429
+        with self.assertRaises(bot.QuotaError):
+            bot.ai("chat/completions")
+        post.assert_called_once()

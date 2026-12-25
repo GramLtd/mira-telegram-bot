@@ -1,0 +1,8 @@
+.env
+.venv/
+__pycache__/
+
+bot.log
+bot.pid
+photos/*
+!photos/mira.jpg
