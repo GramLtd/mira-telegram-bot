@@ -7,21 +7,23 @@ from pathlib import Path
 import requests
 from dotenv import load_dotenv
 
+from portraits import generate, SCENES
+
 load_dotenv()
 TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 KEY = os.getenv("GROQ_API_KEY")
 OWNER = os.getenv("OWNER_ID", "")
 sessions = {}
-INTRO = """Я Мира, виртуальная ИИ-собеседница 18+. Голос синтетический, фото созданы ИИ.
+INTRO = """Я Мира, беловолосая голубоглазая аниме-девушка, виртуальная ИИ-собеседница 18+. Голос синтетический, фото созданы ИИ.
 Сообщения и медиа проходят через Telegram и Groq. Не присылай интимные кадры, чужие материалы или личные данные.
 Если тебе уже 18 и ты согласен на обработку, отправь /adult. Для выхода — /stop."""
 HELP = """Можешь написать, прислать фото, голосовое или кружок до минуты.
 /close — поговорить об интимной близости
-/photo — получить портрет
+/photo — новый портрет или /photo море (кафе, сад, ночь, снег)
 /voice — включить голосовые ответы
 /text — вернуться к тексту
 /stop — остановиться и очистить память бота"""
-PROMPT = """Ты Мира, взрослая виртуальная девушка 28 лет. Пиши по-русски, тепло, кратко и естественно.
+PROMPT = """Ты Мира, взрослая виртуальная аниме-девушка 28 лет с длинными белыми волосами, голубыми глазами и серебряной заколкой-полумесяцем. Пиши по-русски, тепло, кратко и естественно.
 Общайся со взрослым мужчиной, флиртуй по взаимному желанию. По просьбе помогай расслабиться
 во время мастурбации, обсуждай комфорт, дыхание, ощущения, личные границы и безопасное самоудовлетворение.
 Не дави, не проси интимных фото. При дискомфорте предложи остановиться. Если собеседник несовершеннолетний,
@@ -101,13 +103,20 @@ def handle(m):
     if s in ("/voice", "/text"):
         state["voice"] = s == "/voice"
         return say("Буду отвечать голосом." if state["voice"] else "Буду писать.")
-    if s == "/photo":
+    if s.split(maxsplit=1)[:1] == ["/photo"]:
+        scene = s[6:].strip().lower()
+        if scene and scene not in SCENES:
+            return say("Напиши /photo или выбери место — " + ", ".join(SCENES))
+        image = generate(scene)
+        if image:
+            return tg("sendPhoto", chat_id=uid, caption="Мира · новый ИИ-портрет",
+                      files={"photo": ("mira.png" if image.startswith(b"\x89PNG") else "mira.jpg", image)})
         pics = sorted(Path(__file__).with_name("photos").glob("*.jpg"))
         if not pics:
             return say("В альбоме пока нет портретов.")
         index = state.get("index", 0)
         state["index"] = index + 1
-        return tg("sendPhoto", chat_id=uid, caption="Мира · ИИ-портрет",
+        return tg("sendPhoto", chat_id=uid, caption="Генерация недоступна. Мира · из альбома",
                   files={"photo": ("mira.jpg", pics[index % len(pics)].read_bytes())})
     if s == "/close":
         s = "Хочу расслабиться и уделить время самоудовлетворению. Побудь со мной, начни с вопроса о моих пожеланиях."

@@ -43,3 +43,15 @@ class Tests(unittest.TestCase):
         with self.assertRaises(bot.QuotaError):
             bot.ai("chat/completions")
         post.assert_called_once()
+
+    @patch.dict("os.environ", CF_ACCOUNT_ID="a"*32, CF_API_TOKEN="test")
+    @patch("portraits.requests.post")
+    def test_portrait(self, post):
+        import portraits
+        post.return_value.json.return_value = {"result": {"image": "/9j/"}}
+        self.assertEqual(portraits.generate("море"), bytes.fromhex("ffd8ff"))
+        prompt = post.call_args.kwargs["json"]["prompt"]
+        for term in ("seaside", "white hair", "blue eyes"):
+            self.assertIn(term, prompt)
+        post.return_value.raise_for_status.side_effect = bot.requests.HTTPError()
+        self.assertIsNone(portraits.generate())
