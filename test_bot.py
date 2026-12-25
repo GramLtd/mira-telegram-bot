@@ -50,7 +50,9 @@ class Tests(unittest.TestCase):
         import portraits
         post.return_value.json.return_value = {"result": {"image": "/9j/"}}
         self.assertEqual(portraits.generate("море"), bytes.fromhex("ffd8ff"))
-        prompt = post.call_args.kwargs["json"]["prompt"]
+        prompt = post.call_args.kwargs["data"]["prompt"]
+        ref = post.call_args.kwargs["files"]["input_image_0"][1]
+        self.assertTrue(ref.startswith(bytes.fromhex("ffd8ff")))
         for term in ("seaside", "white hair", "blue eyes"):
             self.assertIn(term, prompt)
         post.return_value.raise_for_status.side_effect = bot.requests.HTTPError()
@@ -67,4 +69,15 @@ class Tests(unittest.TestCase):
         self.assertEqual([c.kwargs["text"] for c in tg.call_args_list[-2:]], ["ого", "ты всё-таки решился)"])
         self.assertIn("18 лет", ai.call_args.kwargs["json"]["messages"][0]["content"])
         self.assertEqual(ai.call_count, 1)
+        bot.sessions.pop(71)
+
+    @patch("bot.OWNER", "71")
+    @patch("bot.tg")
+    @patch("bot.generate", return_value=b"jpeg")
+    def test_custom_scene(self, generate, tg):
+        m = {"chat": {"type": "private", "id": 71}}
+        bot.handle(dict(m, text="/adult"))
+        bot.handle(dict(m, text="/photo Вечер в Токио, полный рост"))
+        bot.handle(dict(m, text="/photo " + "я"*501))
+        generate.assert_called_once_with("Вечер в Токио, полный рост")
         bot.sessions.pop(71)
