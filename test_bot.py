@@ -55,3 +55,16 @@ class Tests(unittest.TestCase):
             self.assertIn(term, prompt)
         post.return_value.raise_for_status.side_effect = bot.requests.HTTPError()
         self.assertIsNone(portraits.generate())
+
+    @patch("bot.OWNER", "71")
+    @patch("bot.tg")
+    @patch("bot.ai")
+    def test_private_bubbles(self, ai, tg):
+        m = {"chat": {"type": "private", "id": 71}}
+        bot.handle(dict(m, text="/adult"))
+        ai.return_value.json.return_value = {"choices": [{"message": {"content": "ого\n\nты всё-таки решился)"}}]}
+        bot.handle(dict(m, text="я записался"))
+        self.assertEqual([c.kwargs["text"] for c in tg.call_args_list[-2:]], ["ого", "ты всё-таки решился)"])
+        self.assertIn("18 лет", ai.call_args.kwargs["json"]["messages"][0]["content"])
+        self.assertEqual(ai.call_count, 1)
+        bot.sessions.pop(71)

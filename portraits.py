@@ -20,7 +20,7 @@ def generate(scene=""):
     if not token or not re.fullmatch(r"[a-fA-F0-9]{32}", account):
         return None
     setting = SCENES[scene] if scene else random.choice(list(SCENES.values()))
-    prompt = ("Detailed hand-drawn anime portrait of Mira, mature 28-year-old woman, "
+    prompt = ("Detailed hand-drawn anime portrait of Mira, 18-year-old adult woman, "
               "long snow white hair, sky blue eyes, silver crescent hair clip, "
               "fully dressed in a cobalt blue turtleneck sweater, warm smile, "
               "cinematic cel shading, " + setting)
